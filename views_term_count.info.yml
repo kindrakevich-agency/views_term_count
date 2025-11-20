@@ -1,0 +1,8 @@
+name: 'Views Term Count'
+type: module
+description: 'Adds a node count field for taxonomy terms in views with sorting and multilingual support.'
+package: Views
+core_version_requirement: ^11
+dependencies:
+  - drupal:taxonomy
+  - drupal:views

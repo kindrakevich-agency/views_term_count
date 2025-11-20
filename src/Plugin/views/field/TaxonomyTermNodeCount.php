@@ -120,8 +120,8 @@ class TaxonomyTermNodeCount extends FieldPluginBase {
 
     // Get current language for multilingual support.
     $current_language = $this->languageManager->getCurrentLanguage()->getId();
-    // Escape the language code for safe SQL inclusion.
-    $escaped_langcode = $this->database->escapeLiteral($current_language);
+    // Quote the language code for safe SQL inclusion.
+    $quoted_langcode = $this->database->quote($current_language);
 
     // Build the subquery SQL manually to avoid placeholder conflicts.
     $joins = [];
@@ -135,7 +135,7 @@ class TaxonomyTermNodeCount extends FieldPluginBase {
     // Build the formula using raw SQL to avoid parameter binding issues.
     $formula = "(SELECT COUNT(*) FROM {node_field_data} nfd " .
       implode(' ', $joins) .
-      " WHERE nfd.status = 1 AND nfd.langcode = " . $escaped_langcode . " AND " . $where_clause . ")";
+      " WHERE nfd.status = 1 AND nfd.langcode = " . $quoted_langcode . " AND " . $where_clause . ")";
 
     // Add the formula field.
     $this->field_alias = $this->query->addField(NULL, $formula, $this->tableAlias . '_' . $this->field);

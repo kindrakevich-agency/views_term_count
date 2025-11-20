@@ -110,36 +110,34 @@ class TaxonomyTermNodeCount extends FieldPluginBase {
       return;
     }
 
-    // Build a subquery to count nodes for each term.
-    $subquery = $this->database->select('node_field_data', 'nfd');
-    $subquery->addField('nfd', 'nid');
-    $subquery->condition('nfd.status', 1);
-
-    // Add language condition for multilingual support.
-    $current_language = $this->languageManager->getCurrentLanguage()->getId();
-    $subquery->condition('nfd.langcode', $current_language);
-
-    // Join all taxonomy reference fields.
-    $or_condition = $subquery->orConditionGroup();
+    // Build WHERE conditions for taxonomy field matching.
+    $where_conditions = [];
     foreach ($taxonomy_fields as $field_name => $field_info) {
       $table_name = 'node__' . $field_name;
       $column_name = $field_name . '_target_id';
-
-      $subquery->leftJoin($table_name, $field_name,
-        "$field_name.entity_id = nfd.nid AND $field_name.deleted = 0"
-      );
-      $or_condition->condition("$field_name.$column_name", $this->tableAlias . '.tid', '=');
+      $where_conditions[] = "$field_name.$column_name = " . $this->tableAlias . ".tid";
     }
 
-    if ($or_condition->count() > 0) {
-      $subquery->condition($or_condition);
+    // Get current language for multilingual support.
+    $current_language = $this->languageManager->getCurrentLanguage()->getId();
+    // Escape the language code for safe SQL inclusion.
+    $escaped_langcode = $this->database->escapeLiteral($current_language);
+
+    // Build the subquery SQL manually to avoid placeholder conflicts.
+    $joins = [];
+    foreach ($taxonomy_fields as $field_name => $field_info) {
+      $table_name = 'node__' . $field_name;
+      $joins[] = "LEFT OUTER JOIN {" . $table_name . "} $field_name ON $field_name.entity_id = nfd.nid AND $field_name.deleted = 0";
     }
 
-    // Count the results.
-    $subquery = $subquery->countQuery();
+    $where_clause = '(' . implode(' OR ', $where_conditions) . ')';
 
-    // Add as a formula field so it can be sorted.
-    $formula = '(' . $subquery->__toString() . ')';
+    // Build the formula using raw SQL to avoid parameter binding issues.
+    $formula = "(SELECT COUNT(*) FROM {node_field_data} nfd " .
+      implode(' ', $joins) .
+      " WHERE nfd.status = 1 AND nfd.langcode = " . $escaped_langcode . " AND " . $where_clause . ")";
+
+    // Add the formula field.
     $this->field_alias = $this->query->addField(NULL, $formula, $this->tableAlias . '_' . $this->field);
     $this->addAdditionalFields();
   }
